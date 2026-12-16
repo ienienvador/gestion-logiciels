@@ -1,0 +1,805 @@
+// script.js - Version Complète avec API REST
+
+const API_BASE = '/api';
+
+async function apiFetch(path, options = {}) {
+    const url = `${API_BASE}${path}`;
+    let res;
+    try {
+        res = await fetch(url, {
+            headers: { 'Content-Type': 'application/json', ...options.headers },
+            ...options,
+        });
+    } catch (err) {
+        throw new Error(`API inaccessible (${url})`);
+    }
+    const json = await res.json();
+    if (!json.success) {
+        // Les erreurs de validation Zod arrivent sous forme de tableau `errors`
+        const details = Array.isArray(json.errors)
+            ? json.errors.map(e => e.message).join(', ')
+            : json.error;
+        throw new Error(details || 'Erreur API');
+    }
+    return json;
+}
+
+function mapFicheToApi(fiche) {
+    return {
+        id: fiche.id,
+        name: fiche.name,
+        description: fiche.description,
+        download_link: fiche.downloadLink,
+        image_url: fiche.imageUrl,
+        version: fiche.version || '',
+        category_id: fiche.categoryId || null,
+    };
+}
+
+function mapFicheFromApi(f) {
+    return {
+        id: f.id,
+        name: f.name,
+        description: f.description,
+        downloadLink: f.download_link || f.downloadLink,
+        imageUrl: f.image_url || f.imageUrl,
+        version: f.version || '',
+        categoryId: f.category_id || f.categoryId,
+        createdAt: f.created_at || f.createdAt,
+    };
+}
+
+function mapCategoryToApi(cat) {
+    return { id: cat.id, name: cat.name, color: cat.color };
+}
+
+function mapCategoryFromApi(c) {
+    return { id: c.id, name: c.name, color: c.color };
+}
+
+const DataService = {
+    async getAllFiches() {
+        // L'API pagine (max 200 par page) : on parcourt toutes les pages
+        // pour récupérer l'intégralité des fiches sans troncature silencieuse.
+        const limit = 200;
+        let page = 1;
+        let all = [];
+        for (;;) {
+            const json = await apiFetch(`/fiches?page=${page}&limit=${limit}`);
+            const rows = json.data || [];
+            all = all.concat(rows);
+            const total = (json.meta && json.meta.total) || all.length;
+            if (rows.length < limit || all.length >= total) break;
+            page++;
+        }
+        return all.map(mapFicheFromApi);
+    },
+    async saveFiche(fiche) {
+        const body = mapFicheToApi(fiche);
+        const json = await apiFetch('/fiches', {
+            method: 'POST',
+            body: JSON.stringify(body),
+        });
+        return json.data;
+    },
+    async deleteFiche(id) {
+        await apiFetch(`/fiches/${id}`, { method: 'DELETE' });
+    },
+    async getAllCategories() {
+        const json = await apiFetch('/categories');
+        return (json.data || []).map(mapCategoryFromApi);
+    },
+    async saveCategory(cat) {
+        const body = mapCategoryToApi(cat);
+        const json = await apiFetch('/categories', {
+            method: 'POST',
+            body: JSON.stringify(body),
+        });
+        return json.data;
+    },
+    async deleteCategory(id) {
+        await apiFetch(`/categories/${id}`, { method: 'DELETE' });
+    },
+    async migrateFromLocalStorage() {
+        const fichesRaw = localStorage.getItem('softwareFiches');
+        const catsRaw = localStorage.getItem('softwareCategories');
+        if (!fichesRaw && !catsRaw) return;
+        try {
+            await apiFetch('/health');
+        } catch {
+            console.warn('⚠️ API non disponible, données conservées localement');
+            return;
+        }
+        try {
+            if (fichesRaw) {
+                const fiches = JSON.parse(fichesRaw);
+                for (const f of fiches) await this.saveFiche(f);
+                localStorage.removeItem('softwareFiches');
+            }
+            if (catsRaw) {
+                const cats = JSON.parse(catsRaw);
+                for (const c of cats) await this.saveCategory(c);
+                localStorage.removeItem('softwareCategories');
+            }
+            console.log('✅ Migration locale terminée');
+        } catch (err) {
+            console.error('❌ Erreur migration:', err);
+        }
+    }
+};
+
+class SoftwareManager {
+    constructor() {
+        this.storageKey = 'softwareFiches';
+        this.categoriesKey = 'softwareCategories';
+        this.editingIndex = null;
+        this.allFiches = [];
+        this.filteredFiches = [];
+        this.allCategories = [];
+        this.selectedCategory = null;
+        this.init();
+    }
+
+    async init() {
+        this.cacheElements();
+        this.showLoading(true);
+        try {
+            await DataService.migrateFromLocalStorage();
+            await this.loadCategories();
+            await this.loadFiches();
+            this.attachEventListeners();
+            this.renderCategoryFilter();
+            this.updateStats();
+        } catch (err) {
+            console.error('Erreur initialisation:', err);
+            this.resultsContainer.innerHTML = `
+                <div class="empty-message">
+                    <div class="empty-message-icon">🔌</div>
+                    <p>Impossible de se connecter au serveur</p>
+                    <p style="font-size: 0.95rem; color: #7f8c8d;">
+                        Assurez-vous que le backend est lancé sur ${API_BASE}
+                    </p>
+                    <button onclick="location.reload()" class="btn btn-primary" style="margin-top: 15px;">
+                        🔄 Réessayer
+                    </button>
+                </div>
+            `;
+        } finally {
+            this.showLoading(false);
+        }
+    }
+
+    showLoading(visible) {
+        if (visible) {
+            this.resultsContainer.innerHTML = `
+                <div class="empty-message">
+                    <div class="empty-message-icon">⏳</div>
+                    <p>Connexion au serveur...</p>
+                </div>
+            `;
+        }
+    }
+
+    cacheElements() {
+        // Éléments du formulaire
+        this.form = document.getElementById('softwareForm');
+        this.formContainer = document.getElementById('formContainer');
+        this.resultsContainer = document.getElementById('resultsContainer');
+        this.toggleFormBtn = document.getElementById('toggleFormBtn');
+        this.toggleCategoryBtn = document.getElementById('toggleCategoryBtn');
+        this.cancelBtn = document.getElementById('cancelBtn');
+        this.resetBtn = document.getElementById('resetBtn');
+        this.searchInput = document.getElementById('searchInput');
+        this.exportBtn = document.getElementById('exportBtn');
+        this.importBtn = document.getElementById('importBtn');
+        this.importFile = document.getElementById('importFile');
+        this.formTitle = document.getElementById('formTitle');
+        this.ficheCountDisplay = document.getElementById('ficheCountDisplay');
+        this.imageUrl = document.getElementById('imageUrl');
+        this.imagePreview = document.getElementById('imagePreview');
+        
+        // Éléments des catégories
+        this.categoryPanel = document.getElementById('categoryPanel');
+        this.categoryInput = document.getElementById('categoryName');
+        this.categoryColorPicker = document.getElementById('categoryColor');
+        this.addCategoryBtn = document.getElementById('addCategoryBtn');
+        this.categoriesList = document.getElementById('categoriesList');
+        this.closeCategoryPanelBtn = document.getElementById('closeCategoryPanelBtn');
+        this.categorySelect = document.getElementById('category');
+        this.categoryFilterContainer = document.getElementById('categoryFilterContainer');
+        this.allCategoriesBtn = document.getElementById('allCategoriesBtn');
+        
+        // Éléments de stats
+        this.totalFichesCount = document.getElementById('totalFichesCount');
+        this.totalCategoriesCount = document.getElementById('totalCategoriesCount');
+    }
+
+    attachEventListeners() {
+        console.log('Attachement des event listeners...');
+        
+        // Formulaire
+        this.form.addEventListener('submit', (e) => this.handleFormSubmit(e));
+        this.toggleFormBtn.addEventListener('click', () => this.toggleForm());
+        this.cancelBtn.addEventListener('click', () => this.closeForm());
+        this.resetBtn.addEventListener('click', () => this.form.reset());
+        
+        // Recherche et filtrage
+        this.searchInput.addEventListener('input', (e) => this.filterFiches(e.target.value));
+        
+        // Export/Import
+        this.exportBtn.addEventListener('click', () => this.exportData());
+        this.importBtn.addEventListener('click', () => this.importFile.click());
+        this.importFile.addEventListener('change', (e) => this.handleImport(e));
+        
+        // Image preview
+        this.imageUrl.addEventListener('input', (e) => this.previewImage(e.target.value));
+        
+        // Catégories
+        this.toggleCategoryBtn.addEventListener('click', () => this.toggleCategoryPanel());
+        this.closeCategoryPanelBtn.addEventListener('click', () => this.closeCategoryPanel());
+        this.addCategoryBtn.addEventListener('click', () => this.addCategory());
+        this.categoryInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') this.addCategory();
+        });
+        this.allCategoriesBtn.addEventListener('click', () => this.filterByCategory(null));
+        
+        console.log('Event listeners attachés avec succès ✅');
+    }
+
+    // ===== GESTION DES CATÉGORIES =====
+    async loadCategories() {
+        try {
+            const categories = await DataService.getAllCategories();
+            const defaultCategories = [
+                { id: 1, name: 'Design', color: '#e74c3c' },
+                { id: 2, name: 'Développement', color: '#3498db' },
+                { id: 3, name: 'Bureautique', color: '#27ae60' },
+                { id: 4, name: 'Sécurité', color: '#f39c12' },
+                { id: 5, name: 'Communication', color: '#9b59b6' },
+                { id: 6, name: 'Autre', color: '#95a5a6' }
+            ];
+            this.allCategories = categories.length > 0 ? categories : defaultCategories;
+            if (categories.length === 0) {
+                await Promise.all(this.allCategories.map(cat => DataService.saveCategory(cat)));
+            }
+        } catch (err) {
+            console.warn('Impossible de charger les catégories, utilisation des valeurs par défaut:', err);
+            this.allCategories = [
+                { id: 1, name: 'Design', color: '#e74c3c' },
+                { id: 2, name: 'Développement', color: '#3498db' },
+                { id: 3, name: 'Bureautique', color: '#27ae60' },
+                { id: 4, name: 'Sécurité', color: '#f39c12' },
+                { id: 5, name: 'Communication', color: '#9b59b6' },
+                { id: 6, name: 'Autre', color: '#95a5a6' }
+            ];
+            try {
+                await Promise.all(this.allCategories.map(cat => DataService.saveCategory(cat)));
+            } catch (_) { /* silencieux */ }
+        }
+        this.updateCategorySelect();
+    }
+
+    async loadFiches() {
+        try {
+            this.allFiches = await DataService.getAllFiches();
+        } catch (err) {
+            console.warn('Impossible de charger les fiches:', err);
+            this.allFiches = [];
+        }
+        this.applyFilters();
+        this.updateStats();
+    }
+
+    saveCategories() {
+        this.allCategories.forEach(cat => DataService.saveCategory(cat));
+    }
+
+    toggleCategoryPanel() {
+        console.log('Toggle category panel');
+        this.categoryPanel.classList.toggle('hidden');
+        if (!this.categoryPanel.classList.contains('hidden')) {
+            this.renderCategoriesList();
+            this.categoryInput.focus();
+        }
+    }
+
+    closeCategoryPanel() {
+        this.categoryPanel.classList.add('hidden');
+        this.categoryInput.value = '';
+        this.categoryColorPicker.value = '#3498db';
+    }
+
+    addCategory() {
+        const name = this.categoryInput.value.trim();
+        const color = this.categoryColorPicker.value;
+
+        if (!name) {
+            alert('❌ Veuillez entrer un nom de catégorie');
+            return;
+        }
+
+        if (this.allCategories.some(cat => cat.name.toLowerCase() === name.toLowerCase())) {
+            alert('❌ Cette catégorie existe déjà');
+            return;
+        }
+
+        const newCategory = {
+            id: Date.now(),
+            name,
+            color
+        };
+
+        this.allCategories.push(newCategory);
+        DataService.saveCategory(newCategory);
+        this.renderCategoriesList();
+        this.updateCategorySelect();
+        this.renderCategoryFilter();
+        this.updateStats();
+        
+        this.categoryInput.value = '';
+        this.categoryColorPicker.value = '#3498db';
+        
+        console.log('✅ Catégorie ajoutée:', newCategory);
+    }
+
+    async deleteCategory(categoryId) {
+        if (confirm('Êtes-vous sûr de vouloir supprimer cette catégorie ?\nLes fiches associées perdront leur catégorie.')) {
+            this.allCategories = this.allCategories.filter(cat => cat.id !== categoryId);
+            this.allFiches = this.allFiches.map(fiche => {
+                if (fiche.categoryId === categoryId) {
+                    fiche.categoryId = null;
+                }
+                return fiche;
+            });
+            
+            await DataService.deleteCategory(categoryId);
+            try {
+                await this.saveFiches();
+            } catch (err) {
+                console.warn('Erreur lors de la mise à jour des fiches après suppression catégorie:', err);
+            }
+            this.renderCategoriesList();
+            this.updateCategorySelect();
+            this.renderCategoryFilter();
+            await this.loadFiches();
+            this.updateStats();
+        }
+    }
+
+    renderCategoriesList() {
+        this.categoriesList.innerHTML = this.allCategories.map(category => {
+            const count = this.allFiches.filter(fiche => fiche.categoryId === category.id).length;
+            return `
+                <div class="category-item" style="border-left-color: ${category.color};">
+                    <div class="category-item-info">
+                        <div class="category-color-display" style="background-color: ${category.color};"></div>
+                        <div>
+                            <div class="category-item-name">${this.escapeHtml(category.name)}</div>
+                            <div class="category-item-count">${count} fiche${count !== 1 ? 's' : ''}</div>
+                        </div>
+                    </div>
+                    <div class="category-item-actions">
+                        <button class="btn btn-edit" onclick="manager.editCategory(${category.id})">✏️</button>
+                        <button class="btn btn-delete" onclick="manager.deleteCategory(${category.id})">🗑️</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    editCategory(categoryId) {
+        const category = this.allCategories.find(cat => cat.id === categoryId);
+        if (category) {
+            this.categoryInput.value = category.name;
+            this.categoryColorPicker.value = category.color;
+            this.categoryInput.focus();
+        }
+    }
+
+    updateCategorySelect() {
+        this.categorySelect.innerHTML = '<option value="">-- Sélectionner une catégorie --</option>';
+        this.allCategories.forEach(category => {
+            const option = document.createElement('option');
+            option.value = category.id;
+            option.textContent = category.name;
+            this.categorySelect.appendChild(option);
+        });
+    }
+
+    renderCategoryFilter() {
+        // Compter les fiches par catégorie
+        const allCount = this.allFiches.length;
+        this.allCategoriesBtn.textContent = `Tous (${allCount})`;
+        
+        this.categoryFilterContainer.innerHTML = this.allCategories.map(category => {
+            const count = this.allFiches.filter(fiche => fiche.categoryId === category.id).length;
+            return `
+                <li>
+                    <button 
+                        class="category-btn" 
+                        onclick="manager.filterByCategory(${category.id})"
+                        style="--cat-color: ${category.color};"
+                    >
+                        <span class="category-dot" style="background-color: ${category.color};"></span>
+                        <span class="category-label">${this.escapeHtml(category.name)}</span>
+                        <span class="category-count">${count}</span>
+                    </button>
+                </li>
+            `;
+        }).join('');
+    }
+
+    filterByCategory(categoryId) {
+        this.selectedCategory = categoryId;
+        this.updateCategoryFilterButtons();
+        this.applyFilters();
+    }
+
+    updateCategoryFilterButtons() {
+        this.allCategoriesBtn.classList.toggle('active', this.selectedCategory === null);
+        document.querySelectorAll('.category-btn').forEach((btn, index) => {
+            btn.classList.toggle('active', this.selectedCategory === this.allCategories[index].id);
+        });
+    }
+
+    // ===== GESTION DU FORMULAIRE =====
+    toggleForm() {
+        console.log('Toggle form');
+        this.editingIndex = null;
+        this.form.reset();
+        this.imagePreview.innerHTML = '';
+        this.formTitle.textContent = '➕ Ajouter une nouvelle fiche';
+        this.formContainer.classList.toggle('hidden');
+        if (!this.formContainer.classList.contains('hidden')) {
+            document.getElementById('name').focus();
+        }
+        this.clearErrors();
+    }
+
+    closeForm() {
+        this.formContainer.classList.add('hidden');
+        this.form.reset();
+        this.imagePreview.innerHTML = '';
+        this.editingIndex = null;
+        this.clearErrors();
+        document.querySelector('.form-actions button[type="submit"]').textContent = '💾 Enregistrer';
+    }
+
+    previewImage(url) {
+        if (!url) {
+            this.imagePreview.innerHTML = '';
+            return;
+        }
+        const img = new Image();
+        img.onload = () => {
+            this.imagePreview.innerHTML = `<img src="${url}" alt="Aperçu">`;
+        };
+        img.onerror = () => {
+            this.imagePreview.innerHTML = '<p style="color: #e74c3c; margin: 0;">❌ Image non trouvée</p>';
+        };
+        img.src = url;
+    }
+
+    // ===== VALIDATION =====
+    validateForm() {
+        this.clearErrors();
+        let isValid = true;
+
+        const name = document.getElementById('name').value.trim();
+        const description = document.getElementById('description').value.trim();
+        const downloadLink = document.getElementById('downloadLink').value.trim();
+        const imageUrl = document.getElementById('imageUrl').value.trim();
+        const categoryId = document.getElementById('category').value;
+
+        if (!name) {
+            this.showError('nameError', 'Le nom est requis');
+            isValid = false;
+        }
+
+        if (!description) {
+            this.showError('descError', 'La description est requise');
+            isValid = false;
+        }
+
+        if (!this.isValidUrl(downloadLink)) {
+            this.showError('linkError', 'Lien de téléchargement invalide');
+            isValid = false;
+        }
+
+        if (!this.isValidUrl(imageUrl)) {
+            this.showError('imageError', 'URL de l\'image invalide');
+            isValid = false;
+        }
+
+        if (!categoryId) {
+            this.showError('categoryError', 'La catégorie est requise');
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
+    isValidUrl(string) {
+        try {
+            new URL(string);
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    showError(elementId, message) {
+        const element = document.getElementById(elementId);
+        if (element) {
+            element.textContent = message;
+            element.classList.add('show');
+        }
+    }
+
+    clearErrors() {
+        document.querySelectorAll('.error-message').forEach(el => {
+            el.classList.remove('show');
+            el.textContent = '';
+        });
+    }
+
+    // ===== SAUVEGARDE ET CHARGEMENT =====
+    handleFormSubmit(event) {
+        event.preventDefault();
+
+        if (!this.validateForm()) {
+            return;
+        }
+
+        const fiche = {
+            id: this.editingIndex !== null ? this.allFiches[this.editingIndex].id : Date.now(),
+            name: document.getElementById('name').value.trim(),
+            description: document.getElementById('description').value.trim(),
+            downloadLink: document.getElementById('downloadLink').value.trim(),
+            imageUrl: document.getElementById('imageUrl').value.trim(),
+            version: document.getElementById('version').value.trim(),
+            categoryId: parseInt(document.getElementById('category').value),
+            createdAt: this.editingIndex !== null 
+                ? this.allFiches[this.editingIndex].createdAt 
+                : new Date().toISOString()
+        };
+
+        if (this.editingIndex !== null) {
+            this.allFiches[this.editingIndex] = fiche;
+            console.log('✏️ Fiche mise à jour:', fiche.name);
+        } else {
+            this.allFiches.push(fiche);
+            console.log('✅ Fiche créée:', fiche.name);
+        }
+
+        this.saveFiches().then(() => {
+            this.closeForm();
+            this.loadFiches();
+            this.renderCategoryFilter();
+            this.updateStats();
+        }).catch((err) => {
+            console.error('❌ Erreur lors de la sauvegarde:', err);
+            alert('❌ Erreur lors de la sauvegarde : ' + err.message);
+        });
+    }
+
+    saveFiches() {
+        return Promise.all(this.allFiches.map(fiche => DataService.saveFiche(fiche)));
+    }
+
+    saveCategories() {
+        return Promise.all(this.allCategories.map(cat => DataService.saveCategory(cat)));
+    }
+
+    // ===== RECHERCHE ET FILTRAGE =====
+    filterFiches(query) {
+        console.log('Recherche:', query);
+        this.applyFilters();
+    }
+
+    applyFilters() {
+        const searchTerm = this.searchInput.value.toLowerCase();
+        
+        this.filteredFiches = this.allFiches.filter(fiche => {
+            // Filtre de recherche
+            const matchesSearch = !searchTerm || 
+                fiche.name.toLowerCase().includes(searchTerm) ||
+                fiche.description.toLowerCase().includes(searchTerm) ||
+                (fiche.version && fiche.version.toLowerCase().includes(searchTerm));
+            
+            // Filtre de catégorie
+            const matchesCategory = !this.selectedCategory || fiche.categoryId === this.selectedCategory;
+            
+            return matchesSearch && matchesCategory;
+        });
+        
+        this.updateCount();
+        this.render();
+    }
+
+    // ===== ÉDITION ET SUPPRESSION =====
+    editFiche(index) {
+        const fiche = this.allFiches[index];
+        
+        document.getElementById('name').value = fiche.name;
+        document.getElementById('description').value = fiche.description;
+        document.getElementById('downloadLink').value = fiche.downloadLink;
+        document.getElementById('imageUrl').value = fiche.imageUrl;
+        document.getElementById('version').value = fiche.version || '';
+        document.getElementById('category').value = fiche.categoryId || '';
+        
+        this.previewImage(fiche.imageUrl);
+        this.editingIndex = index;
+        this.formTitle.textContent = '✏️ Éditer la fiche';
+        this.formContainer.classList.remove('hidden');
+        document.querySelector('.form-actions button[type="submit"]').textContent = '💾 Mettre à jour';
+        document.getElementById('name').focus();
+        this.clearErrors();
+        
+        console.log('✏️ Édition de:', fiche.name);
+    }
+
+    async deleteFiche(index) {
+        const fiche = this.allFiches[index];
+        if (confirm(`Êtes-vous sûr de vouloir supprimer "${fiche.name}" ?`)) {
+            await DataService.deleteFiche(fiche.id);
+            this.allFiches.splice(index, 1);
+            this.renderCategoryFilter();
+            this.updateStats();
+            console.log('🗑️ Fiche supprimée:', fiche.name);
+        }
+    }
+
+    // ===== EXPORT / IMPORT =====
+    exportData() {
+        const data = {
+            fiches: this.allFiches,
+            categories: this.allCategories,
+            exportDate: new Date().toISOString()
+        };
+        const dataStr = JSON.stringify(data, null, 2);
+        const dataBlob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(dataBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `fiches_logiciels_${new Date().toISOString().split('T')[0]}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        
+        console.log('📥 Export réussi');
+    }
+
+    handleImport(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                
+                // Vérifier si c'est l'ancien format ou le nouveau
+                const fiches = importedData.fiches || (Array.isArray(importedData) ? importedData : []);
+                const categories = importedData.categories || [];
+                
+                if (!Array.isArray(fiches)) {
+                    alert('❌ Format de fichier invalide');
+                    return;
+                }
+                
+                if (this.allFiches.length > 0) {
+                    const shouldReplace = confirm('Voulez-vous remplacer les données existantes ?\n(OK = remplacer, Annuler = fusionner)');
+                    
+                    if (shouldReplace) {
+                        this.allFiches = fiches;
+                        this.allCategories = categories.length > 0 ? categories : this.allCategories;
+                    } else {
+                        this.allFiches = [...this.allFiches, ...fiches];
+                        if (categories.length > 0) {
+                            categories.forEach(importedCat => {
+                                if (!this.allCategories.find(c => c.name.toLowerCase() === importedCat.name.toLowerCase())) {
+                                    this.allCategories.push(importedCat);
+                                }
+                            });
+                        }
+                    }
+                } else {
+                    this.allFiches = fiches;
+                    if (categories.length > 0) {
+                        this.allCategories = categories;
+                    }
+                }
+                
+                this.saveFiches().then(() => this.saveCategories()).then(() => this.loadFiches()).then(() => {
+                    this.renderCategoriesList();
+                    this.updateCategorySelect();
+                    this.renderCategoryFilter();
+                    this.updateStats();
+                    
+                    alert(`✅ Import réussi !\n${fiches.length} fiches importées`);
+                    console.log('📤 Import réussi');
+                });
+            } catch (error) {
+                alert('❌ Erreur lors de la lecture du fichier');
+                console.error(error);
+            }
+        };
+        reader.readAsText(file);
+        this.importFile.value = '';
+    }
+
+    // ===== RENDU =====
+    updateCount() {
+        this.ficheCountDisplay.textContent = `${this.filteredFiches.length} fiche${this.filteredFiches.length !== 1 ? 's' : ''}`;
+    }
+
+    updateStats() {
+        this.totalFichesCount.textContent = this.allFiches.length;
+        this.totalCategoriesCount.textContent = this.allCategories.length;
+    }
+
+    render() {
+        if (this.filteredFiches.length === 0) {
+            this.resultsContainer.innerHTML = `
+                <div class="empty-message">
+                    <div class="empty-message-icon">📭</div>
+                    <p>${this.selectedCategory ? 'Aucune fiche dans cette catégorie.' : 'Aucune fiche trouvée.'}</p>
+                    <p style="font-size: 0.95rem; color: #7f8c8d;">Créez votre première fiche en cliquant sur "➕ Ajouter Fiche"</p>
+                </div>
+            `;
+            return;
+        }
+
+        this.resultsContainer.innerHTML = this.filteredFiches.map((fiche) => {
+            const actualIndex = this.allFiches.findIndex(f => f.id === fiche.id);
+            const category = this.allCategories.find(cat => cat.id === fiche.categoryId);
+            
+            return `
+                <div class="mini-fiche" style="border-top-color: ${category ? category.color : '#3498db'};">
+                    <img 
+                        src="${fiche.imageUrl}" 
+                        alt="${fiche.name}" 
+                        class="fiche-image" 
+                        onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Crect fill=%22%23ecf0f1%22 width=%22200%22 height=%22200%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22Arial%22 font-size=%2218%22 fill=%22%237f8c8d%22%3EImage non trouvée%3C/text%3E%3C/svg%3E'"
+                    >
+                    
+                    <div class="fiche-content">
+                        <div class="fiche-header">
+                            <h2>${this.escapeHtml(fiche.name)}</h2>
+                            ${category ? `<span class="fiche-category-tag" style="background-color: ${category.color};">${this.escapeHtml(category.name)}</span>` : ''}
+                        </div>
+                        
+                        ${fiche.version ? `<p class="fiche-version">📦 Version: ${this.escapeHtml(fiche.version)}</p>` : ''}
+                        
+                        <p class="fiche-description">${this.escapeHtml(fiche.description)}</p>
+                        
+                        <div class="fiche-actions">
+                            <a href="${fiche.downloadLink}" target="_blank" class="btn download-link">⬇️ Télécharger</a>
+                            <button class="btn btn-edit" onclick="manager.editFiche(${actualIndex})">✏️</button>
+                            <button class="btn btn-delete" onclick="manager.deleteFiche(${actualIndex})">🗑️</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    escapeHtml(text) {
+        const map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        };
+        return text.replace(/[&<>"']/g, m => map[m]);
+    }
+}
+
+// Initialisation
+let manager;
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('🚀 Application en cours de démarrage...');
+    manager = new SoftwareManager();
+    console.log('✅ Application prête !');
+});

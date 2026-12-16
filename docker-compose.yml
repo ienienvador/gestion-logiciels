@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: gestion_logiciels_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gestion_logiciels
+    # Pas de mapping de port vers l'hôte : l'app communique avec la base
+    # via le réseau interne de Docker (DB_HOST: db). Évite tout conflit
+    # avec un conteneur PostgreSQL déjà lancé sur le port 5432.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gestion_logiciels"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: gl_app
+    restart: unless-stopped
+    ports:
+      - "4789:4789"
+    environment:
+      NODE_ENV: production
+      PORT: 4789
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: gestion_logiciels
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

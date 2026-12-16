@@ -1,0 +1,7 @@
+node_modules/
+.git/
+*.md
+backend/node_modules/
+backend/.env
+backend/data/
+*.log

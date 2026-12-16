@@ -1,0 +1,20 @@
+# Dépendances
+node_modules/
+
+# Environnement / secrets
+.env
+*.env
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Données locales exportées (peuvent contenir des infos sensibles)
+backend/data/*.json
+
+# OS / éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

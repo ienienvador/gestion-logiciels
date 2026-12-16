@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Base Logiciels</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- SIDEBAR GAUCHE -->
+        <aside class="sidebar">
+            <!-- Logo/Titre -->
+            <div class="sidebar-header">
+                <h1>📚 Logiciels</h1>
+                <p>Base dynamique</p>
+            </div>
+
+            <!-- Menu Principal -->
+            <nav class="sidebar-menu">
+                <div class="menu-section">
+                    <h3 class="menu-title">🔧 Actions</h3>
+                    <ul>
+                        <li>
+                            <button id="toggleFormBtn" class="menu-btn menu-btn-primary">
+                                <span class="icon">➕</span>
+                                <span class="label">Ajouter Fiche</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button id="toggleCategoryBtn" class="menu-btn">
+                                <span class="icon">🏷️</span>
+                                <span class="label">Gérer Catégories</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button id="exportBtn" class="menu-btn">
+                                <span class="icon">📥</span>
+                                <span class="label">Exporter</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button id="importBtn" class="menu-btn">
+                                <span class="icon">📤</span>
+                                <span class="label">Importer</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Recherche -->
+                <div class="menu-section">
+                    <h3 class="menu-title">🔍 Recherche</h3>
+                    <div class="search-container">
+                        <input type="text" id="searchInput" placeholder="Chercher..." class="search-input">
+                        <span class="search-icon">🔍</span>
+                    </div>
+                </div>
+
+                <!-- Catégories -->
+                <div class="menu-section">
+                    <h3 class="menu-title">📂 Catégories</h3>
+                    <ul id="categoryFilterContainer" class="category-list">
+                        <li>
+                            <button id="allCategoriesBtn" class="category-btn active">
+                                <span class="category-dot"></span>
+                                <span class="category-label">Tous</span>
+                                <span class="category-count">0</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Informations -->
+                <div class="menu-section sidebar-footer">
+                    <div class="stats">
+                        <div class="stat-item">
+                            <span class="stat-label">Fiches</span>
+                            <span class="stat-value" id="totalFichesCount">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Catégories</span>
+                            <span class="stat-value" id="totalCategoriesCount">0</span>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- CONTENU PRINCIPAL -->
+        <main class="main-content">
+            <!-- En-tête principal -->
+            <header class="main-header">
+                <div class="header-content">
+                    <h1>Base de Logiciels Dynamique</h1>
+                    <p>Créez et gérez vos fiches logiciels sans stockage physique</p>
+                </div>
+                <div class="header-info">
+                    <span id="ficheCountDisplay" class="fiche-count-badge">0 fiches</span>
+                </div>
+            </header>
+
+            <!-- Panneau de gestion des catégories (caché par défaut) -->
+            <div id="categoryPanel" class="modal-panel hidden">
+                <div class="modal-content">
+                    <button class="modal-close" id="closeCategoryPanelBtn">✕</button>
+                    
+                    <h2>🏷️ Gérer les Catégories</h2>
+                    
+                    <div class="category-form">
+                        <input type="text" id="categoryName" placeholder="Nom de la catégorie" class="form-input">
+                        <input type="color" id="categoryColor" value="#3498db" class="color-picker">
+                        <button id="addCategoryBtn" class="btn btn-success">➕ Ajouter</button>
+                    </div>
+
+                    <div id="categoriesList" class="categories-list"></div>
+                </div>
+            </div>
+
+            <!-- Formulaire d'ajout/édition (caché par défaut) -->
+            <div id="formContainer" class="modal-panel hidden">
+                <div class="modal-content modal-large">
+                    <button class="modal-close" id="cancelBtn">✕</button>
+                    
+                    <h2 id="formTitle">➕ Ajouter une nouvelle fiche</h2>
+                    
+                    <form id="softwareForm">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="name">Nom du Logiciel *</label>
+                                <input type="text" id="name" required placeholder="Ex: Adobe Photoshop">
+                                <span class="error-message" id="nameError"></span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="version">Version</label>
+                                <input type="text" id="version" placeholder="Ex: 2024.1">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="description">Description *</label>
+                            <textarea id="description" required placeholder="Décrivez le logiciel et ses fonctionnalités..." rows="4"></textarea>
+                            <span class="error-message" id="descError"></span>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="downloadLink">Lien de Téléchargement *</label>
+                                <input type="url" id="downloadLink" required placeholder="https://example.com/download">
+                                <span class="error-message" id="linkError"></span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="category">Catégorie *</label>
+                                <select id="category" required>
+                                    <option value="">-- Sélectionner une catégorie --</option>
+                                </select>
+                                <span class="error-message" id="categoryError"></span>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="imageUrl">URL de l'Image du Logo *</label>
+                            <input type="url" id="imageUrl" required placeholder="https://example.com/logo.png">
+                            <span class="error-message" id="imageError"></span>
+                        </div>
+
+                        <div id="imagePreview" class="image-preview"></div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-success">💾 Enregistrer</button>
+                            <button type="button" id="resetBtn" class="btn btn-secondary">🔄 Réinitialiser</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Zone des fiches -->
+            <section class="fiches-section">
+                <div id="resultsContainer" class="results-container"></div>
+            </section>
+        </main>
+
+        <!-- Input caché pour import -->
+        <input type="file" id="importFile" accept=".json" style="display:none;">
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
