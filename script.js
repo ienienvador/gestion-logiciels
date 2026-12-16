@@ -544,43 +544,54 @@ class SoftwareManager {
     }
 
     // ===== SAUVEGARDE ET CHARGEMENT =====
-    handleFormSubmit(event) {
+    async handleFormSubmit(event) {
         event.preventDefault();
 
         if (!this.validateForm()) {
             return;
         }
 
+        const isEdit = this.editingIndex !== null;
         const fiche = {
-            id: this.editingIndex !== null ? this.allFiches[this.editingIndex].id : Date.now(),
+            // Pour une nouvelle fiche, on n'envoie PAS d'id : c'est la base de
+            // données qui l'attribue. Cela évite les ids clients (Date.now())
+            // qui entraient en conflit et rendaient l'enregistrement instable.
+            id: isEdit ? this.allFiches[this.editingIndex].id : undefined,
             name: document.getElementById('name').value.trim(),
             description: document.getElementById('description').value.trim(),
             downloadLink: document.getElementById('downloadLink').value.trim(),
             imageUrl: document.getElementById('imageUrl').value.trim(),
             version: document.getElementById('version').value.trim(),
             categoryId: parseInt(document.getElementById('category').value),
-            createdAt: this.editingIndex !== null 
-                ? this.allFiches[this.editingIndex].createdAt 
+            createdAt: isEdit
+                ? this.allFiches[this.editingIndex].createdAt
                 : new Date().toISOString()
         };
 
-        if (this.editingIndex !== null) {
-            this.allFiches[this.editingIndex] = fiche;
-            console.log('✏️ Fiche mise à jour:', fiche.name);
-        } else {
-            this.allFiches.push(fiche);
-            console.log('✅ Fiche créée:', fiche.name);
-        }
+        try {
+            // On n'enregistre QUE la fiche modifiée (et non toutes les fiches),
+            // puis on recharge la liste depuis le serveur avant de afficher.
+            const saved = await DataService.saveFiche(fiche);
+            const serverFiche = mapFicheFromApi(saved);
 
-        this.saveFiches().then(() => {
+            if (isEdit) {
+                this.allFiches[this.editingIndex] = serverFiche;
+                console.log('✏️ Fiche mise à jour:', serverFiche.name);
+            } else {
+                this.allFiches.push(serverFiche);
+                console.log('✅ Fiche créée:', serverFiche.name);
+            }
+
             this.closeForm();
-            this.loadFiches();
+            // Attente explicite du rechargement : la fiche apparaîtra
+            // immédiatement, sans rafraîchissement manuel de la page.
+            await this.loadFiches();
             this.renderCategoryFilter();
             this.updateStats();
-        }).catch((err) => {
+        } catch (err) {
             console.error('❌ Erreur lors de la sauvegarde:', err);
             alert('❌ Erreur lors de la sauvegarde : ' + err.message);
-        });
+        }
     }
 
     saveFiches() {
@@ -644,6 +655,9 @@ class SoftwareManager {
         if (confirm(`Êtes-vous sûr de vouloir supprimer "${fiche.name}" ?`)) {
             await DataService.deleteFiche(fiche.id);
             this.allFiches.splice(index, 1);
+            // Re-rendu immédiat de la grille : la fiche supprimée disparaît
+            // sans besoin de rafraîchir la page.
+            this.applyFilters();
             this.renderCategoryFilter();
             this.updateStats();
             console.log('🗑️ Fiche supprimée:', fiche.name);
