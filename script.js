@@ -141,6 +141,7 @@ class SoftwareManager {
     }
 
     async init() {
+        this.applySavedTheme();
         this.cacheElements();
         this.showLoading(true);
         try {
@@ -180,6 +181,33 @@ class SoftwareManager {
         }
     }
 
+    // ===== THÈME (sombre / clair) =====
+    applySavedTheme() {
+        const saved = localStorage.getItem('theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', saved);
+        if (this.themeIcon && this.themeLabel) {
+            this.updateThemeDisplay(saved);
+        }
+    }
+
+    updateThemeDisplay(theme) {
+        if (theme === 'light') {
+            this.themeIcon.textContent = '☀️';
+            this.themeLabel.textContent = 'Clair';
+        } else {
+            this.themeIcon.textContent = '🌙';
+            this.themeLabel.textContent = 'Sombre';
+        }
+    }
+
+    toggleTheme() {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+        this.updateThemeDisplay(next);
+    }
+
     cacheElements() {
         // Éléments du formulaire
         this.form = document.getElementById('softwareForm');
@@ -192,6 +220,9 @@ class SoftwareManager {
         this.searchInput = document.getElementById('searchInput');
         this.exportBtn = document.getElementById('exportBtn');
         this.importBtn = document.getElementById('importBtn');
+        this.themeBtn = document.getElementById('themeBtn');
+        this.themeIcon = document.getElementById('themeIcon');
+        this.themeLabel = document.getElementById('themeLabel');
         this.importFile = document.getElementById('importFile');
         this.formTitle = document.getElementById('formTitle');
         this.ficheCountDisplay = document.getElementById('ficheCountDisplay');
@@ -230,6 +261,9 @@ class SoftwareManager {
         this.exportBtn.addEventListener('click', () => this.exportData());
         this.importBtn.addEventListener('click', () => this.importFile.click());
         this.importFile.addEventListener('change', (e) => this.handleImport(e));
+        
+        // Thème
+        this.themeBtn.addEventListener('click', () => this.toggleTheme());
         
         // Image preview
         this.imageUrl.addEventListener('input', (e) => this.previewImage(e.target.value));

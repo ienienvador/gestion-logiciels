@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Base Logiciels</title>
     <link rel="stylesheet" href="styles.css">
+    <script>
+        // Applique le thème mémorisé avant le premier affichage (évite le flash)
+        (function () {
+            var t = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
 </head>
 <body>
     <div class="app-container">
@@ -43,6 +50,12 @@
                             <button id="importBtn" class="menu-btn">
                                 <span class="icon">📤</span>
                                 <span class="label">Importer</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button id="themeBtn" class="menu-btn" title="Changer de thème">
+                                <span class="icon" id="themeIcon">🌙</span>
+                                <span class="label">Thème : <span id="themeLabel">Sombre</span></span>
                             </button>
                         </li>
                     </ul>

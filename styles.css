@@ -25,6 +25,41 @@
     --sidebar-hover: #1e242c;
     --text-light: #e6ebf0;
     --border-radius: 12px;
+    /* Couleurs dérivées du thème (permettent le thème clair) */
+    --on-primary: #12151a;
+    --text-secondary: #cfd8e0;
+    --placeholder: #5a6672;
+    --hover-bg: #3a4553;
+    --overlay: rgba(0, 0, 0, 0.5);
+    --sidebar-subtitle: rgba(236, 240, 241, 0.7);
+    --menu-title: rgba(236, 240, 241, 0.6);
+}
+
+/* Thème Clair — mêmes accents, surfaces claires */
+html[data-theme="light"] {
+    --primary: #3d7375;
+    --primary-dark: #2f5c5e;
+    --success: #2e6b41;
+    --danger: #b04a44;
+    --warning: #c08d5a;
+    --info: #12897a;
+    --dark: #22303c;
+    --light: #e3e8ee;
+    --gray: #5f6b78;
+    --bg: #eef1f5;
+    --card: #ffffff;
+    --border: #d4dbe3;
+    --muted: #4d5a67;
+    --sidebar-bg: #ffffff;
+    --sidebar-hover: #e8edf2;
+    --text-light: #22303c;
+    --on-primary: #ffffff;
+    --text-secondary: #3a4553;
+    --placeholder: #8a95a1;
+    --hover-bg: #d4dbe3;
+    --overlay: rgba(30, 36, 44, 0.45);
+    --sidebar-subtitle: rgba(34, 48, 60, 0.8);
+    --menu-title: rgba(34, 48, 60, 0.85);
 }
 
 html, body {
@@ -71,7 +106,7 @@ html, body {
 
 .sidebar-header p {
     font-size: 0.9rem;
-    color: rgba(236, 240, 241, 0.7);
+    color: var(--sidebar-subtitle);
 }
 
 /* Menu du Sidebar */
@@ -93,7 +128,7 @@ html, body {
 .menu-title {
     font-size: 0.85rem;
     font-weight: 700;
-    color: rgba(236, 240, 241, 0.6);
+    color: var(--menu-title);
     text-transform: uppercase;
     letter-spacing: 1px;
     margin-bottom: 12px;
@@ -134,7 +169,7 @@ html, body {
 .menu-btn-primary {
     background: var(--primary);
     border-color: var(--primary);
-    color: #12151a;
+    color: var(--on-primary);
     font-weight: 600;
 }
 
@@ -169,7 +204,7 @@ html, body {
 }
 
 .search-input::placeholder {
-    color: #5a6672;
+    color: var(--placeholder);
 }
 
 .search-input:focus {
@@ -267,7 +302,7 @@ html, body {
 .stat-label {
     display: block;
     font-size: 0.85rem;
-    color: rgba(236, 240, 241, 0.6);
+    color: var(--menu-title);
     margin-bottom: 5px;
 }
 
@@ -316,7 +351,7 @@ html, body {
 
 .fiche-count-badge {
     background: var(--primary);
-    color: #12151a;
+    color: var(--on-primary);
     padding: 8px 16px;
     border-radius: 20px;
     font-weight: 600;
@@ -478,7 +513,7 @@ html, body {
 
 .btn-primary {
     background: var(--primary);
-    color: #12151a;
+    color: var(--on-primary);
 }
 
 .btn-primary:hover {
@@ -486,12 +521,12 @@ html, body {
 }
 
 .btn-secondary {
-    background: #2a323d;
-    color: #cfd8e0;
+    background: var(--light);
+    color: var(--text-secondary);
 }
 
 .btn-secondary:hover {
-    background: #3a4553;
+    background: var(--hover-bg);
 }
 
 .btn-success {
@@ -519,7 +554,7 @@ html, body {
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--overlay);
     display: flex;
     align-items: center;
     justify-content: center;
