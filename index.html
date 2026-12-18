@@ -73,7 +73,9 @@
                 <!-- Catégories -->
                 <div class="menu-section">
                     <h3 class="menu-title">📂 Catégories</h3>
-                    <ul id="categoryFilterContainer" class="category-list">
+                    <!-- Le bouton « Tous » est en dehors de la liste régénérée,
+                         sinon il disparaissait à chaque rendu des catégories -->
+                    <ul class="category-list">
                         <li>
                             <button id="allCategoriesBtn" class="category-btn active">
                                 <span class="category-dot"></span>
@@ -82,6 +84,7 @@
                             </button>
                         </li>
                     </ul>
+                    <ul id="categoryFilterContainer" class="category-list"></ul>
                 </div>
 
                 <!-- Informations -->

@@ -378,9 +378,9 @@ class SoftwareManager {
 
     async deleteCategory(categoryId) {
         if (confirm('Êtes-vous sûr de vouloir supprimer cette catégorie ?\nLes fiches associées perdront leur catégorie.')) {
-            this.allCategories = this.allCategories.filter(cat => cat.id !== categoryId);
+            this.allCategories = this.allCategories.filter(cat => String(cat.id) !== String(categoryId));
             this.allFiches = this.allFiches.map(fiche => {
-                if (fiche.categoryId === categoryId) {
+                if (String(fiche.categoryId) === String(categoryId)) {
                     fiche.categoryId = null;
                 }
                 return fiche;
@@ -402,7 +402,7 @@ class SoftwareManager {
 
     renderCategoriesList() {
         this.categoriesList.innerHTML = this.allCategories.map(category => {
-            const count = this.allFiches.filter(fiche => fiche.categoryId === category.id).length;
+            const count = this.allFiches.filter(fiche => String(fiche.categoryId) === String(category.id)).length;
             return `
                 <div class="category-item" style="border-left-color: ${category.color};">
                     <div class="category-item-info">
@@ -413,8 +413,8 @@ class SoftwareManager {
                         </div>
                     </div>
                     <div class="category-item-actions">
-                        <button class="btn btn-edit" onclick="manager.editCategory(${category.id})">✏️</button>
-                        <button class="btn btn-delete" onclick="manager.deleteCategory(${category.id})">🗑️</button>
+                        <button class="btn btn-edit" onclick="manager.editCategory('${category.id}')">✏️</button>
+                        <button class="btn btn-delete" onclick="manager.deleteCategory('${category.id}')">🗑️</button>
                     </div>
                 </div>
             `;
@@ -422,7 +422,7 @@ class SoftwareManager {
     }
 
     editCategory(categoryId) {
-        const category = this.allCategories.find(cat => cat.id === categoryId);
+        const category = this.allCategories.find(cat => String(cat.id) === String(categoryId));
         if (category) {
             this.categoryInput.value = category.name;
             this.categoryColorPicker.value = category.color;
@@ -446,12 +446,12 @@ class SoftwareManager {
         this.allCategoriesBtn.textContent = `Tous (${allCount})`;
         
         this.categoryFilterContainer.innerHTML = this.allCategories.map(category => {
-            const count = this.allFiches.filter(fiche => fiche.categoryId === category.id).length;
+            const count = this.allFiches.filter(fiche => String(fiche.categoryId) === String(category.id)).length;
             return `
                 <li>
                     <button 
                         class="category-btn" 
-                        onclick="manager.filterByCategory(${category.id})"
+                        onclick="manager.filterByCategory('${category.id}')"
                         style="--cat-color: ${category.color};"
                     >
                         <span class="category-dot" style="background-color: ${category.color};"></span>
@@ -471,8 +471,10 @@ class SoftwareManager {
 
     updateCategoryFilterButtons() {
         this.allCategoriesBtn.classList.toggle('active', this.selectedCategory === null);
-        document.querySelectorAll('.category-btn').forEach((btn, index) => {
-            btn.classList.toggle('active', this.selectedCategory === this.allCategories[index].id);
+        // Sélecteur limité au conteneur des catégories : le bouton « Tous »
+        // partage la classe .category-btn et décalait la comparaison.
+        this.categoryFilterContainer.querySelectorAll('.category-btn').forEach((btn, index) => {
+            btn.classList.toggle('active', String(this.selectedCategory) === String(this.allCategories[index].id));
         });
     }
 
@@ -596,7 +598,10 @@ class SoftwareManager {
             downloadLink: document.getElementById('downloadLink').value.trim(),
             imageUrl: document.getElementById('imageUrl').value.trim(),
             version: document.getElementById('version').value.trim(),
-            categoryId: parseInt(document.getElementById('category').value),
+            // Les ids de catégories sont de grands entiers (BIGINT) que le
+            // serveur renvoie sous forme de texte : on les garde en texte pour
+            // ne pas perdre de précision et pouvoir les comparer correctement.
+            categoryId: document.getElementById('category').value || null,
             createdAt: isEdit
                 ? this.allFiches[this.editingIndex].createdAt
                 : new Date().toISOString()
@@ -653,7 +658,8 @@ class SoftwareManager {
                 (fiche.version && fiche.version.toLowerCase().includes(searchTerm));
             
             // Filtre de catégorie
-            const matchesCategory = !this.selectedCategory || fiche.categoryId === this.selectedCategory;
+            const matchesCategory = !this.selectedCategory ||
+                String(fiche.categoryId) === String(this.selectedCategory);
             
             return matchesSearch && matchesCategory;
         });
@@ -799,8 +805,8 @@ class SoftwareManager {
         }
 
         this.resultsContainer.innerHTML = this.filteredFiches.map((fiche) => {
-            const actualIndex = this.allFiches.findIndex(f => f.id === fiche.id);
-            const category = this.allCategories.find(cat => cat.id === fiche.categoryId);
+            const actualIndex = this.allFiches.findIndex(f => String(f.id) === String(fiche.id));
+            const category = this.allCategories.find(cat => String(cat.id) === String(fiche.categoryId));
             
             return `
                 <div class="mini-fiche" style="border-top-color: ${category ? category.color : '#3498db'};">
