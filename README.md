@@ -4,6 +4,15 @@ Application web de gestion d'une base de connaissances logicielle : fiches logic
 
 Outil interne **sans authentification** : il sert uniquement à centraliser et partager des liens de téléchargement.
 
+## Fonctionnalités
+
+- **Fiches logiciels** : nom, description, lien de téléchargement, image (avec aperçu), version, catégorie — ajout, édition, suppression.
+- **Recherche instantanée** sur le nom, la description et la version.
+- **Filtrage par catégories** (compteur par catégorie, bouton « Tous »).
+- **Gestion des catégories** : création, édition, suppression avec couleur.
+- **Export / Import JSON** : sauvegarde réimportable (`Exporter` / `Importer`).
+- **Thème sombre / clair** : bouton « 🌙 Thème » dans le menu ; le choix est mémorisé dans le navigateur.
+
 ## Architecture
 
 ```
@@ -263,3 +272,12 @@ gestion-logiciels/
 - Recherche full-text PostgreSQL (`tsvector`) si le volume dépasse ~10 000 fiches
 - Pagination réelle côté UI (boutons précédent/suivant) au lieu du chargement complet
 - `npm audit` périodique (vulnérabilités mineures dans les dépendances de dev)
+
+## Versions
+
+| Étiquette | Contenu |
+|---|---|
+| `v1.0.0` | Version initiale : fiches, catégories, recherche, import/export, API REST + PostgreSQL |
+| `v1.0.1` | Correction : une fiche enregistrée apparaît immédiatement sans rafraîchissement |
+| `v1.1.0` | Sélecteur de thème sombre / clair mémorisé dans le navigateur |
+| `v1.1.1` | Correction : le clic sur une catégorie filtre bien les fiches ; bouton « Tous » persistent |
