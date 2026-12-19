@@ -11,7 +11,7 @@ RUN cd backend && npm ci --omit=dev && npm cache clean --force
 
 # Backend puis frontend (servi en statique par Express)
 COPY backend/ ./backend/
-COPY index.html styles.css script.js ./
+COPY index.html styles.css script.js icon.svg icon.png ./
 
 # Utilisateur non-root
 USER node
