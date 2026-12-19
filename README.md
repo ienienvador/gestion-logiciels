@@ -281,3 +281,4 @@ gestion-logiciels/
 | `v1.0.1` | Correction : une fiche enregistrée apparaît immédiatement sans rafraîchissement |
 | `v1.1.0` | Sélecteur de thème sombre / clair mémorisé dans le navigateur |
 | `v1.1.1` | Correction : le clic sur une catégorie filtre bien les fiches ; bouton « Tous » persistent |
+| `v1.1.2` | Ajout des icônes de l'application (SVG + PNG) |
