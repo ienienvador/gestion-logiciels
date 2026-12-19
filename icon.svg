@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Fond arrondi sombre (thème Sombre de l'application) -->
+  <rect width="256" height="256" rx="52" fill="#1e242c"/>
+  <!-- Livre ouvert : page gauche -->
+  <path d="M 44 84 C 74 66 106 66 122 78 L 122 196 C 106 184 74 184 44 196 Z" fill="#ecf0f1"/>
+  <!-- Livre ouvert : page droite -->
+  <path d="M 212 84 C 182 66 150 66 134 78 L 134 196 C 150 184 182 184 212 196 Z" fill="#ecf0f1"/>
+  <!-- Tranche centrale -->
+  <rect x="122" y="78" width="12" height="118" rx="4" fill="#58a4a6"/>
+  <!-- Flèche de téléchargement (sauge) au centre -->
+  <path d="M 128 30 L 128 58 M 116 46 L 128 58 L 140 46" stroke="#58a4a6" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Lignes de texte stylisées -->
+  <rect x="62" y="102" width="44" height="8" rx="4" fill="#58a4a6" opacity="0.55"/>
+  <rect x="62" y="122" width="36" height="8" rx="4" fill="#58a4a6" opacity="0.35"/>
+  <rect x="150" y="102" width="44" height="8" rx="4" fill="#58a4a6" opacity="0.55"/>
+  <rect x="150" y="122" width="36" height="8" rx="4" fill="#58a4a6" opacity="0.35"/>
+</svg>
