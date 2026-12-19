@@ -22,6 +22,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+    image: gestion-logiciels:latest
     container_name: gl_app
     restart: unless-stopped
     ports:
