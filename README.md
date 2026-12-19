@@ -230,3 +230,4 @@ gestion-logiciels/
 | `v1.1.1` | Correction : le clic sur une catégorie filtre bien les fiches ; bouton « Tous » persistent |
 | `v1.1.2` | Ajout des icônes de l'application (SVG + PNG) |
 | `v1.2.0` | Simplification : un seul compose pour tous les environnements ; suppression des `.env` et des variables de mot de passe (usage personnel) |
+| `v1.2.1` | Correction : suppression définitive de `dotenv` du code (plus besoin des `.env`) — l'application démarre correctement dans Docker |
