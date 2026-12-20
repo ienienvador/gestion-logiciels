@@ -104,6 +104,14 @@ html, body {
     font-weight: 700;
 }
 
+.sidebar-header h1 .app-logo {
+    width: 1.6em;
+    height: 1.6em;
+    vertical-align: middle;
+    margin-right: 8px;
+    border-radius: 6px;
+}
+
 .sidebar-header p {
     font-size: 0.9rem;
     color: var(--sidebar-subtitle);
