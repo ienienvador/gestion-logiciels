@@ -19,10 +19,12 @@ services:
       retries: 10
 
   app:
+    # Image publiée sur Docker Hub (ienienvador/gestionlg).
+    # Sur le NAS : docker compose pull && docker compose up -d
+    image: ienienvador/gestionlg:latest
     build:
       context: .
       dockerfile: backend/Dockerfile
-    image: gestion-logiciels:latest
     container_name: gl_app
     restart: unless-stopped
     ports:

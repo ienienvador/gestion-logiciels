@@ -159,21 +159,17 @@ Puis ouvrir **http://localhost:4789**. Les données sont persistées dans le vol
 
 1. **Copier le projet** sur le NAS (gestionnaire de fichiers, SMB ou scp), par exemple dans :
    `/DATA/AppData/gestion-logiciels/`
-2. **Se connecter en SSH**, puis construire et lancer :
+2. **Se connecter en SSH**, puis télécharger l'image et lancer :
    ```bash
    cd /DATA/AppData/gestion-logiciels
-   sudo DOCKER_CONFIG=/tmp/.docker docker compose up -d --build
+   sudo DOCKER_CONFIG=/tmp/.docker docker compose pull
+   sudo DOCKER_CONFIG=/tmp/.docker docker compose up -d
    ```
 3. **Accéder** à l'application : `http://IP_DU_ZIMAOS:4789`
 
 > 💡 Sur ZimaOS, le préfixe `sudo DOCKER_CONFIG=/tmp/.docker` évite l'erreur « mkdir /root/.docker: read-only file system ».
-> 💡 Si le NAS ne permet pas de builder (peu de RAM/CPU), builder l'image sur un poste puis la transférer :
-> ```powershell
-> docker save gestion-logiciels:latest -o gestion-logiciels.tar
-> # copier le .tar sur le NAS, puis :
-> docker load -i gestion-logiciels.tar
-> ```
-> et lancer le compose sans `--build`.
+> 💡 L'image est publiée sur Docker Hub : `ienienvador/gestionlg:latest` (et `:1.3.0`). Le compose la télécharge directement, inutile de copier un fichier `.tar`.
+> 💡 Pour builder localement au lieu de télécharger (poste de dev) : `docker compose up -d --build`.
 
 ### Mise à jour / maintenance (tous environnements Docker)
 
