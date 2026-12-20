@@ -1,6 +1,6 @@
 {
   "name": "gestion-logiciels-backend",
-  "version": "1.0.0",
+  "version": "1.2.1",
   "description": "API REST pour la base de logiciels",
   "main": "src/server.js",
   "scripts": {
