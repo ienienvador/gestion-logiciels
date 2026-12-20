@@ -231,3 +231,4 @@ gestion-logiciels/
 | `v1.1.2` | Ajout des icônes de l'application (SVG + PNG) |
 | `v1.2.0` | Simplification : un seul compose pour tous les environnements ; suppression des `.env` et des variables de mot de passe (usage personnel) |
 | `v1.2.1` | Correction : suppression définitive de `dotenv` du code (plus besoin des `.env`) — l'application démarre correctement dans Docker |
+| `v1.3.0` | Icône de l'application servie par le conteneur (affichage ZimaOS) ; image publiée sur Docker Hub (`ienienvador/gestionlg`) |
