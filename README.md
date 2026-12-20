@@ -118,7 +118,7 @@ Les données vivent **exclusivement dans PostgreSQL**, jamais dans le code :
 |---|---|
 | Dev local (conteneur `gestion-logiciels-db`) | Volume Docker géré par Docker Desktop (WSL2 sur Windows) |
 | `docker compose up` (conteneur `gestion_logiciels_db`) | Volume nommé `pgdata` (projet : `gestion-logiciels_pgdata`) |
-| NAS / ZimaOS / VPS (`docker compose up`) | Volume nommé `pgdata` |
+| NAS / ZimaOS | Dossier `/DATA/AppData/gestion-logiciels/pgdata` (monté dans le conteneur `db`) |
 
 > ⚠️ `docker compose down -v` **supprime le volume et donc toutes les fiches**. Un simple `down` conserve les données.
 
@@ -157,24 +157,56 @@ Puis ouvrir **http://localhost:4789**. Les données sont persistées dans le vol
 
 ### Option 2 — NAS / ZimaOS / serveur Linux
 
-1. **Copier le projet** sur le NAS (gestionnaire de fichiers, SMB ou scp), par exemple dans :
-   `/DATA/AppData/gestion-logiciels/`
-2. **Se connecter en SSH**, puis télécharger l'image et lancer :
+L'image est publiée sur Docker Hub : **`ienienvador/gestionlg:latest`** (et un tag par version, ex. `:1.3.1`). Inutile de copier un fichier `.tar` entre le PC et le NAS.
+
+Installation sur ZimaOS (procédure validée) :
+
+1. Sur le NAS, préparer le dossier de données : `/DATA/AppData/gestion-logiciels/pgdata`.
+2. Dans l'interface ZimaOS : **Boutique d'applications → Mes applications → Installer une application personnalisée**, onglet **YAML**, puis coller un compose contenant :
+   - un service `db` (`postgres:16-alpine`) avec le volume `/DATA/AppData/gestion-logiciels/pgdata:/var/lib/postgresql/data` et un healthcheck ;
+   - un service `app` (`ienienvador/gestionlg:latest`, port `4789`, `DB_HOST=db`) ;
+   - une section `x-casaos` (titre, `icon`, `port_map`) pour que ZimaOS affiche la fiche correctement.
+3. **Réseau** : ZimaOS place les deux conteneurs sur le réseau `bridge` par défaut, où le nom `db` ne résout pas. Créer un réseau partagé et reconnecter la base avec l'alias `db` :
    ```bash
-   cd /DATA/AppData/gestion-logiciels
-   sudo DOCKER_CONFIG=/tmp/.docker docker compose pull
-   sudo DOCKER_CONFIG=/tmp/.docker docker compose up -d
+   sudo DOCKER_CONFIG=/tmp/.docker docker network create gl_net
+   sudo DOCKER_CONFIG=/tmp/.docker docker network connect --alias db gl_net gestion_logiciels_db
+   sudo DOCKER_CONFIG=/tmp/.docker docker network connect gl_net gl_app
+   sudo DOCKER_CONFIG=/tmp/.docker docker restart gl_app
    ```
-3. **Accéder** à l'application : `http://IP_DU_ZIMAOS:4789`
+4. **Accéder** à l'application : `http://IP_DU_ZIMAOS:4789`
 
 > 💡 Sur ZimaOS, le préfixe `sudo DOCKER_CONFIG=/tmp/.docker` évite l'erreur « mkdir /root/.docker: read-only file system ».
-> 💡 L'image est publiée sur Docker Hub : `ienienvador/gestionlg:latest` (et `:1.3.0`). Le compose la télécharge directement, inutile de copier un fichier `.tar`.
 > 💡 Pour builder localement au lieu de télécharger (poste de dev) : `docker compose up -d --build`.
+
+### Mises à jour automatiques (Watchtower)
+
+Un conteneur `gl-watchtower` vérifie Docker Hub **toutes les 24 h** et met `gl_app` à jour tout seul :
+
+```bash
+sudo DOCKER_CONFIG=/tmp/.docker docker run -d --name gl-watchtower --restart unless-stopped \
+  -v /var/run/docker.sock:/var/run/docker.sock containrrr/watchtower:latest gl_app --interval 86400
+```
+
+Seul le tag `latest` est surveillé : toujours pousser `latest` en plus du tag de version.
+
+### Publier une nouvelle version
+
+Depuis la racine du projet (PC) :
+
+```powershell
+docker build -t ienienvador/gestionlg:<version> -t ienienvador/gestionlg:latest -f backend/Dockerfile .
+docker push ienienvador/gestionlg:<version>
+docker push ienienvador/gestionlg:latest
+git tag v<version> ; git push origin main --tags
+# puis créer la release GitHub (gh release create v<version> ...)
+```
+
+Le NAS détecte la nouvelle image sous 24 h et redémarre `gl_app` (≈ 10 s d'indisponibilité).
 
 ### Mise à jour / maintenance (tous environnements Docker)
 
 ```bash
-docker compose up -d --build   # rebuild + redémarrage
+docker compose up -d --build   # rebuild + redémarrage (dev)
 docker compose logs -f app     # suivre les logs
 docker compose down            # arrêter (données conservées)
 ```
