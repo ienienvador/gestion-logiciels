@@ -30,9 +30,11 @@ function mapFicheToApi(fiche) {
         name: fiche.name,
         description: fiche.description,
         download_link: fiche.downloadLink,
-        image_url: fiche.imageUrl,
+        image_url: fiche.imageUrl || null,
         version: fiche.version || '',
-        category_id: fiche.categoryId || null,
+        category_ids: Array.isArray(fiche.categoryIds)
+            ? fiche.categoryIds
+            : (fiche.categoryId ? [fiche.categoryId] : []),
     };
 }
 
@@ -42,9 +44,11 @@ function mapFicheFromApi(f) {
         name: f.name,
         description: f.description,
         downloadLink: f.download_link || f.downloadLink,
-        imageUrl: f.image_url || f.imageUrl,
+        imageUrl: f.image_url || f.imageUrl || '',
         version: f.version || '',
-        categoryId: f.category_id || f.categoryId,
+        categoryIds: Array.isArray(f.category_ids) && f.category_ids.length > 0
+            ? f.category_ids
+            : (f.category_id ? [f.category_id] : []),
         createdAt: f.created_at || f.createdAt,
     };
 }
@@ -228,6 +232,11 @@ class SoftwareManager {
         this.ficheCountDisplay = document.getElementById('ficheCountDisplay');
         this.imageUrl = document.getElementById('imageUrl');
         this.imagePreview = document.getElementById('imagePreview');
+        this.imageFile = document.getElementById('imageFile');
+        this.imageFilePreview = document.getElementById('imageFilePreview');
+        this.categoryCheckboxes = document.getElementById('categoryCheckboxes');
+        // Image importée localement (data-URL), envoyée avec la fiche
+        this.importedImageData = null;
         
         // Éléments des catégories
         this.categoryPanel = document.getElementById('categoryPanel');
@@ -236,7 +245,6 @@ class SoftwareManager {
         this.addCategoryBtn = document.getElementById('addCategoryBtn');
         this.categoriesList = document.getElementById('categoriesList');
         this.closeCategoryPanelBtn = document.getElementById('closeCategoryPanelBtn');
-        this.categorySelect = document.getElementById('category');
         this.categoryFilterContainer = document.getElementById('categoryFilterContainer');
         this.allCategoriesBtn = document.getElementById('allCategoriesBtn');
         
@@ -267,6 +275,7 @@ class SoftwareManager {
         
         // Image preview
         this.imageUrl.addEventListener('input', (e) => this.previewImage(e.target.value));
+        this.imageFile.addEventListener('change', (e) => this.handleImageFile(e));
         
         // Catégories
         this.toggleCategoryBtn.addEventListener('click', () => this.toggleCategoryPanel());
@@ -380,8 +389,8 @@ class SoftwareManager {
         if (confirm('Êtes-vous sûr de vouloir supprimer cette catégorie ?\nLes fiches associées perdront leur catégorie.')) {
             this.allCategories = this.allCategories.filter(cat => String(cat.id) !== String(categoryId));
             this.allFiches = this.allFiches.map(fiche => {
-                if (String(fiche.categoryId) === String(categoryId)) {
-                    fiche.categoryId = null;
+                if ((fiche.categoryIds || []).some(id => String(id) === String(categoryId))) {
+                    fiche.categoryIds = (fiche.categoryIds || []).filter(id => String(id) !== String(categoryId));
                 }
                 return fiche;
             });
@@ -402,7 +411,8 @@ class SoftwareManager {
 
     renderCategoriesList() {
         this.categoriesList.innerHTML = this.allCategories.map(category => {
-            const count = this.allFiches.filter(fiche => String(fiche.categoryId) === String(category.id)).length;
+            const count = this.allFiches.filter(fiche =>
+                (fiche.categoryIds || []).some(id => String(id) === String(category.id))).length;
             return `
                 <div class="category-item" style="border-left-color: ${category.color};">
                     <div class="category-item-info">
@@ -430,14 +440,49 @@ class SoftwareManager {
         }
     }
 
+    // Cases à cocher des catégories dans le formulaire (multi-sélection)
     updateCategorySelect() {
-        this.categorySelect.innerHTML = '<option value="">-- Sélectionner une catégorie --</option>';
-        this.allCategories.forEach(category => {
-            const option = document.createElement('option');
-            option.value = category.id;
-            option.textContent = category.name;
-            this.categorySelect.appendChild(option);
+        if (!this.categoryCheckboxes) return;
+        this.categoryCheckboxes.innerHTML = this.allCategories.map(category => `
+            <label class="category-checkbox">
+                <input type="checkbox" name="categoryCheck" value="${category.id}">
+                <span class="category-dot" style="background-color: ${category.color};"></span>
+                <span>${this.escapeHtml(category.name)}</span>
+            </label>
+        `).join('');
+    }
+
+    getSelectedCategoryIds() {
+        return Array.from(this.categoryCheckboxes.querySelectorAll('input[type="checkbox"]:checked'))
+            .map(cb => cb.value);
+    }
+
+    setCheckedCategoryIds(ids) {
+        const set = new Set((ids || []).map(String));
+        this.categoryCheckboxes.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            cb.checked = set.has(String(cb.value));
         });
+    }
+
+    // Import d'une image / capture d'écran : lecture en data-URL base64
+    handleImageFile(event) {
+        const file = event.target.files[0];
+        if (!file) {
+            this.importedImageData = null;
+            this.imageFilePreview.innerHTML = '';
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            alert('❌ Image trop lourde (max 5 Mo)');
+            this.imageFile.value = '';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            this.importedImageData = e.target.result;
+            this.imageFilePreview.innerHTML = `<img src="${this.importedImageData}" alt="Aperçu image importée">`;
+        };
+        reader.readAsDataURL(file);
     }
 
     renderCategoryFilter() {
@@ -446,7 +491,8 @@ class SoftwareManager {
         this.allCategoriesBtn.textContent = `Tous (${allCount})`;
         
         this.categoryFilterContainer.innerHTML = this.allCategories.map(category => {
-            const count = this.allFiches.filter(fiche => String(fiche.categoryId) === String(category.id)).length;
+            const count = this.allFiches.filter(fiche =>
+                (fiche.categoryIds || []).some(id => String(id) === String(category.id))).length;
             return `
                 <li>
                     <button 
@@ -484,18 +530,27 @@ class SoftwareManager {
         this.editingIndex = null;
         this.form.reset();
         this.imagePreview.innerHTML = '';
+        this.resetImageFile();
         this.formTitle.textContent = '➕ Ajouter une nouvelle fiche';
         this.formContainer.classList.toggle('hidden');
         if (!this.formContainer.classList.contains('hidden')) {
+            this.updateCategorySelect();
             document.getElementById('name').focus();
         }
         this.clearErrors();
+    }
+
+    resetImageFile() {
+        this.importedImageData = null;
+        if (this.imageFile) this.imageFile.value = '';
+        if (this.imageFilePreview) this.imageFilePreview.innerHTML = '';
     }
 
     closeForm() {
         this.formContainer.classList.add('hidden');
         this.form.reset();
         this.imagePreview.innerHTML = '';
+        this.resetImageFile();
         this.editingIndex = null;
         this.clearErrors();
         document.querySelector('.form-actions button[type="submit"]').textContent = '💾 Enregistrer';
@@ -525,7 +580,7 @@ class SoftwareManager {
         const description = document.getElementById('description').value.trim();
         const downloadLink = document.getElementById('downloadLink').value.trim();
         const imageUrl = document.getElementById('imageUrl').value.trim();
-        const categoryId = document.getElementById('category').value;
+        const categoryIds = this.getSelectedCategoryIds();
 
         if (!name) {
             this.showError('nameError', 'Le nom est requis');
@@ -542,13 +597,14 @@ class SoftwareManager {
             isValid = false;
         }
 
-        if (!this.isValidUrl(imageUrl)) {
+        // Image : URL optionnelle, mais si renseignée elle doit être valide
+        if (imageUrl && !this.isValidUrl(imageUrl)) {
             this.showError('imageError', 'URL de l\'image invalide');
             isValid = false;
         }
 
-        if (!categoryId) {
-            this.showError('categoryError', 'La catégorie est requise');
+        if (categoryIds.length === 0) {
+            this.showError('categoryError', 'Sélectionnez au moins une catégorie');
             isValid = false;
         }
 
@@ -596,12 +652,13 @@ class SoftwareManager {
             name: document.getElementById('name').value.trim(),
             description: document.getElementById('description').value.trim(),
             downloadLink: document.getElementById('downloadLink').value.trim(),
-            imageUrl: document.getElementById('imageUrl').value.trim(),
+            // Priorité à l'image importée localement, sinon l'URL saisie
+            imageUrl: this.importedImageData || document.getElementById('imageUrl').value.trim(),
             version: document.getElementById('version').value.trim(),
             // Les ids de catégories sont de grands entiers (BIGINT) que le
             // serveur renvoie sous forme de texte : on les garde en texte pour
             // ne pas perdre de précision et pouvoir les comparer correctement.
-            categoryId: document.getElementById('category').value || null,
+            categoryIds: this.getSelectedCategoryIds(),
             createdAt: isEdit
                 ? this.allFiches[this.editingIndex].createdAt
                 : new Date().toISOString()
@@ -657,9 +714,9 @@ class SoftwareManager {
                 fiche.description.toLowerCase().includes(searchTerm) ||
                 (fiche.version && fiche.version.toLowerCase().includes(searchTerm));
             
-            // Filtre de catégorie
+            // Filtre de catégorie (une fiche peut avoir plusieurs catégories)
             const matchesCategory = !this.selectedCategory ||
-                String(fiche.categoryId) === String(this.selectedCategory);
+                (fiche.categoryIds || []).some(id => String(id) === String(this.selectedCategory));
             
             return matchesSearch && matchesCategory;
         });
@@ -675,11 +732,23 @@ class SoftwareManager {
         document.getElementById('name').value = fiche.name;
         document.getElementById('description').value = fiche.description;
         document.getElementById('downloadLink').value = fiche.downloadLink;
-        document.getElementById('imageUrl').value = fiche.imageUrl;
         document.getElementById('version').value = fiche.version || '';
-        document.getElementById('category').value = fiche.categoryId || '';
-        
-        this.previewImage(fiche.imageUrl);
+        // URL simple dans le champ ; image importée stockée séparément
+        if (fiche.imageUrl && !fiche.imageUrl.startsWith('data:')) {
+            document.getElementById('imageUrl').value = fiche.imageUrl;
+        } else {
+            document.getElementById('imageUrl').value = '';
+        }
+        this.setCheckedCategoryIds(fiche.categoryIds);
+
+        if (fiche.imageUrl && fiche.imageUrl.startsWith('data:')) {
+            this.importedImageData = fiche.imageUrl;
+            this.imageFilePreview.innerHTML = `<img src="${fiche.imageUrl}" alt="Image de la fiche">`;
+        } else {
+            this.importedImageData = null;
+            this.imageFilePreview.innerHTML = '';
+            this.previewImage(fiche.imageUrl);
+        }
         this.editingIndex = index;
         this.formTitle.textContent = '✏️ Éditer la fiche';
         this.formContainer.classList.remove('hidden');
@@ -806,21 +875,26 @@ class SoftwareManager {
 
         this.resultsContainer.innerHTML = this.filteredFiches.map((fiche) => {
             const actualIndex = this.allFiches.findIndex(f => String(f.id) === String(fiche.id));
-            const category = this.allCategories.find(cat => String(cat.id) === String(fiche.categoryId));
-            
+            // Toutes les catégories de la fiche (multi-catégories)
+            const ficheCats = (fiche.categoryIds || [])
+                .map(id => this.allCategories.find(cat => String(cat.id) === String(id)))
+                .filter(Boolean);
+            const borderColor = ficheCats.length > 0 ? ficheCats[0].color : '#3498db';
+            const imgSrc = fiche.imageUrl || 'icon.svg';
+
             return `
-                <div class="mini-fiche" style="border-top-color: ${category ? category.color : '#3498db'};">
+                <div class="mini-fiche" style="border-top-color: ${borderColor};">
                     <img 
-                        src="${fiche.imageUrl}" 
+                        src="${imgSrc}" 
                         alt="${fiche.name}" 
                         class="fiche-image" 
-                        onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Crect fill=%22%23ecf0f1%22 width=%22200%22 height=%22200%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22Arial%22 font-size=%2218%22 fill=%22%237f8c8d%22%3EImage non trouvée%3C/text%3E%3C/svg%3E'"
+                        onerror="this.src='icon.svg'"
                     >
                     
                     <div class="fiche-content">
                         <div class="fiche-header">
                             <h2>${this.escapeHtml(fiche.name)}</h2>
-                            ${category ? `<span class="fiche-category-tag" style="background-color: ${category.color};">${this.escapeHtml(category.name)}</span>` : ''}
+                            ${ficheCats.map(cat => `<span class="fiche-category-tag" style="background-color: ${cat.color};">${this.escapeHtml(cat.name)}</span>`).join('')}
                         </div>
                         
                         ${fiche.version ? `<p class="fiche-version">📦 Version: ${this.escapeHtml(fiche.version)}</p>` : ''}

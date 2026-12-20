@@ -14,7 +14,8 @@ const FichesModel = {
     }
 
     if (categoryId) {
-      conditions.push(`f.category_id = $${paramIndex}`);
+      // Le filtre inclut les fiches qui ont cette catégorie parmi plusieurs
+      conditions.push(`$${paramIndex} = ANY(f.category_ids)`);
       params.push(categoryId);
       paramIndex++;
     }
@@ -26,9 +27,8 @@ const FichesModel = {
     const total = parseInt(countRows[0].count, 10);
 
     const dataQuery = `
-      SELECT f.*, c.name AS category_name, c.color AS category_color
+      SELECT *
       FROM fiches f
-      LEFT JOIN categories c ON f.category_id = c.id
       ${whereClause}
       ORDER BY f.created_at DESC
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
@@ -40,21 +40,19 @@ const FichesModel = {
   },
 
   async findById(id) {
-    const { rows } = await db.query(
-      `SELECT f.*, c.name AS category_name, c.color AS category_color
-       FROM fiches f
-       LEFT JOIN categories c ON f.category_id = c.id
-       WHERE f.id = $1`,
-      [id]
-    );
+    const { rows } = await db.query('SELECT * FROM fiches WHERE id = $1', [id]);
     return rows[0] || null;
   },
 
-  async upsert({ id, name, description, download_link, image_url, version, category_id }) {
+  async upsert({ id, name, description, download_link, image_url, version, category_ids }) {
+    // category_ids : toujours un tableau (multi-catégories)
+    const catIds = Array.isArray(category_ids) ? category_ids : [];
+    const firstCat = catIds.length > 0 ? catIds[0] : null;
+
     if (id) {
       const { rows } = await db.query(
-        `INSERT INTO fiches (id, name, description, download_link, image_url, version, category_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO fiches (id, name, description, download_link, image_url, version, category_id, category_ids)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (id) DO UPDATE SET
            name = EXCLUDED.name,
            description = EXCLUDED.description,
@@ -62,17 +60,18 @@ const FichesModel = {
            image_url = EXCLUDED.image_url,
            version = EXCLUDED.version,
            category_id = EXCLUDED.category_id,
+           category_ids = EXCLUDED.category_ids,
            updated_at = NOW()
          RETURNING *`,
-        [id, name, description, download_link, image_url, version || null, category_id || null]
+        [id, name, description, download_link, image_url || null, version || null, firstCat, catIds]
       );
       await db.syncSequence('fiches');
       return rows[0];
     }
     const { rows } = await db.query(
-      `INSERT INTO fiches (name, description, download_link, image_url, version, category_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [name, description, download_link, image_url, version || null, category_id || null]
+      `INSERT INTO fiches (name, description, download_link, image_url, version, category_id, category_ids)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [name, description, download_link, image_url || null, version || null, firstCat, catIds]
     );
     return rows[0];
   },
@@ -81,7 +80,7 @@ const FichesModel = {
     return this.upsert(data);
   },
 
-  async update(id, { name, description, download_link, image_url, version, category_id }) {
+  async update(id, { name, description, download_link, image_url, version, category_ids }) {
     const fields = [];
     const params = [];
     let paramIndex = 1;
@@ -89,9 +88,13 @@ const FichesModel = {
     if (name !== undefined) { fields.push(`name = $${paramIndex++}`); params.push(name); }
     if (description !== undefined) { fields.push(`description = $${paramIndex++}`); params.push(description); }
     if (download_link !== undefined) { fields.push(`download_link = $${paramIndex++}`); params.push(download_link); }
-    if (image_url !== undefined) { fields.push(`image_url = $${paramIndex++}`); params.push(image_url); }
+    if (image_url !== undefined) { fields.push(`image_url = $${paramIndex++}`); params.push(image_url || null); }
     if (version !== undefined) { fields.push(`version = $${paramIndex++}`); params.push(version); }
-    if (category_id !== undefined) { fields.push(`category_id = $${paramIndex++}`); params.push(category_id); }
+    if (category_ids !== undefined) {
+      const catIds = Array.isArray(category_ids) ? category_ids : [];
+      fields.push(`category_ids = $${paramIndex++}`); params.push(catIds);
+      fields.push(`category_id = $${paramIndex++}`); params.push(catIds.length > 0 ? catIds[0] : null);
+    }
 
     if (fields.length === 0) return null;
 

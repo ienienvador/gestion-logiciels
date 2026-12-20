@@ -167,23 +167,28 @@
                                 <input type="url" id="downloadLink" required placeholder="https://example.com/download">
                                 <span class="error-message" id="linkError"></span>
                             </div>
-
-                            <div class="form-group">
-                                <label for="category">Catégorie *</label>
-                                <select id="category" required>
-                                    <option value="">-- Sélectionner une catégorie --</option>
-                                </select>
-                                <span class="error-message" id="categoryError"></span>
-                            </div>
                         </div>
 
                         <div class="form-group">
-                            <label for="imageUrl">URL de l'Image du Logo *</label>
-                            <input type="url" id="imageUrl" required placeholder="https://example.com/logo.png">
+                            <label for="imageUrl">URL de l'Image du Logo (optionnel)</label>
+                            <input type="url" id="imageUrl" placeholder="https://example.com/logo.png">
                             <span class="error-message" id="imageError"></span>
                         </div>
 
+                        <div class="form-group">
+                            <label>Ou importer une image / capture d'écran</label>
+                            <input type="file" id="imageFile" accept="image/*" class="form-input">
+                            <small style="color: var(--sidebar-subtitle);">L'image est convertie et stockée avec la fiche (max ~5 Mo).</small>
+                            <div id="imageFilePreview" class="image-preview"></div>
+                        </div>
+
                         <div id="imagePreview" class="image-preview"></div>
+
+                        <div class="form-group">
+                            <label>Catégorie(s) *</label>
+                            <div id="categoryCheckboxes" class="category-checkboxes"></div>
+                            <span class="error-message" id="categoryError"></span>
+                        </div>
 
                         <div class="form-actions">
                             <button type="submit" class="btn btn-success">💾 Enregistrer</button>

@@ -42,7 +42,12 @@ const CategoriesModel = {
   },
 
   async delete(id) {
+    // Retire la catégorie des fiches (colonne unique héritée + tableau multi-catégories)
     await db.query('UPDATE fiches SET category_id = NULL WHERE category_id = $1', [id]);
+    await db.query(
+      `UPDATE fiches SET category_ids = array_remove(category_ids, $1) WHERE $1 = ANY(category_ids)`,
+      [id]
+    );
     const { rowCount } = await db.query('DELETE FROM categories WHERE id = $1', [id]);
     return rowCount > 0;
   },

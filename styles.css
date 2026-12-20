@@ -638,6 +638,36 @@ html, body {
     flex-direction: column;
 }
 
+/* Cases à cocher des catégories (multi-sélection dans le formulaire) */
+.category-checkboxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.category-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.category-checkbox:hover {
+    border-color: var(--accent, #3498db);
+}
+
+.category-checkbox input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    accent-color: #3498db;
+}
+
 .form-group label {
     font-weight: 600;
     color: var(--dark);

@@ -6,7 +6,9 @@ Outil interne **sans authentification** : il sert uniquement à centraliser et p
 
 ## Fonctionnalités
 
-- **Fiches logiciels** : nom, description, lien de téléchargement, image (avec aperçu), version, catégorie — ajout, édition, suppression.
+- **Fiches logiciels** : nom, description, lien de téléchargement, image (avec aperçu), version, catégorie(s) — ajout, édition, suppression.
+- **Image de logo optionnelle** : soit une URL, soit une image importée (capture d'écran, max 5 Mo, stockée avec la fiche) ; à défaut, l'icône de l'application s'affiche.
+- **Multi-catégories** : une fiche peut appartenir à plusieurs catégories (cases à cocher dans le formulaire) ; le filtre par catégorie les retrouve toutes.
 - **Recherche instantanée** sur le nom, la description et la version.
 - **Filtrage par catégories** (compteur par catégorie, bouton « Tous »).
 - **Gestion des catégories** : création, édition, suppression avec couleur.
@@ -261,3 +263,4 @@ gestion-logiciels/
 | `v1.2.1` | Correction : suppression définitive de `dotenv` du code (plus besoin des `.env`) — l'application démarre correctement dans Docker |
 | `v1.3.0` | Icône de l'application servie par le conteneur (affichage ZimaOS) ; image publiée sur Docker Hub (`ienienvador/gestionlg`) |
 | `v1.3.1` | Icône de l'application dans l'en-tête de la sidebar et comme favicon d'onglet |
+| `v1.4.0` | Image de logo optionnelle ; import d'image / capture d'écran (stockée avec la fiche) ; multi-catégories par fiche (cases à cocher) |

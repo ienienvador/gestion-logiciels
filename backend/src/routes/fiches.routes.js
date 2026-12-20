@@ -50,7 +50,13 @@ router.get('/:id', async (req, res, next) => {
 
 router.post('/', validate(ficheCreateSchema), async (req, res, next) => {
   try {
-    const { id, name, description, download_link, image_url, version, category_id } = req.validatedBody;
+    const { id, name, description, download_link, image_url, version, category_id, category_ids } = req.validatedBody;
+
+    // Compatibilité : si category_ids n'est pas fourni, on part de category_id
+    let catIds = category_ids;
+    if (!Array.isArray(catIds)) {
+      catIds = category_id ? [category_id] : [];
+    }
 
     const fiche = await FichesModel.upsert({
       id,
@@ -59,7 +65,7 @@ router.post('/', validate(ficheCreateSchema), async (req, res, next) => {
       download_link,
       image_url,
       version,
-      category_id: category_id ?? null,
+      category_ids: catIds,
     });
     res.status(201).json({ success: true, data: fiche });
   } catch (err) {

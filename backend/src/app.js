@@ -39,7 +39,9 @@ const apiLimiter = rateLimit({
 });
 app.use('/api', apiLimiter);
 
-app.use(express.json({ limit: '1mb' }));
+// Limite relevée à 8 Mo : les captures d'écran importées depuis le
+// formulaire sont envoyées en data-URL base64 (JSON).
+app.use(express.json({ limit: '8mb' }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ success: true, message: 'API opérationnelle', timestamp: new Date().toISOString() });

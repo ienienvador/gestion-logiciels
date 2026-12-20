@@ -19,9 +19,10 @@ async function initDatabase() {
       name            VARCHAR(255) NOT NULL,
       description     TEXT NOT NULL,
       download_link   TEXT NOT NULL,
-      image_url       TEXT NOT NULL,
+      image_url       TEXT,
       version         VARCHAR(50),
       category_id     BIGINT REFERENCES categories(id) ON DELETE SET NULL,
+      category_ids    BIGINT[] NOT NULL DEFAULT '{}',
       created_at      TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
       updated_at      TIMESTAMP WITH TIME ZONE DEFAULT NOW()
     );
@@ -29,10 +30,29 @@ async function initDatabase() {
 
   const createIndex1 = `CREATE INDEX IF NOT EXISTS idx_fiches_category ON fiches(category_id);`;
 
+  // Migrations incrémentales pour les bases existantes
+  const migrations = [
+    // image_url devient optionnelle (logo non obligatoire)
+    `ALTER TABLE fiches ALTER COLUMN image_url DROP NOT NULL`,
+    // multi-catégories : colonne tableau
+    `ALTER TABLE fiches ADD COLUMN IF NOT EXISTS category_ids BIGINT[] NOT NULL DEFAULT '{}'`,
+    // report de l'ancienne catégorie unique vers le tableau
+    `UPDATE fiches SET category_ids = ARRAY[category_id]
+       WHERE category_id IS NOT NULL AND category_ids = '{}'`,
+  ];
+
   try {
     await db.query(createCategoriesTable);
     await db.query(createFichesTable);
     await db.query(createIndex1);
+    for (const sql of migrations) {
+      try {
+        await db.query(sql);
+      } catch (err) {
+        // Migration déjà appliquée ou non applicable : on ignore
+        console.warn(`Migration ignorée: ${err.message}`);
+      }
+    }
     console.log('Database tables initialized successfully');
   } catch (err) {
     console.error('Failed to initialize database:', err.message);
